@@ -1,0 +1,15 @@
+# Core (lightweight, should install on any Python 3.10+ incl. 3.14)
+websockets>=12.0
+numpy>=1.24
+requests>=2.31
+zeroconf>=0.130     # mDNS auto-discovery (phones find the server automatically)
+cryptography>=42   # AES-256-GCM encryption of the live stream
+
+# Speech-to-text (heavier; needs CTranslate2 wheels for your Python version).
+# If this fails to install on Python 3.14, the server still runs with
+# transcription disabled — the circle, volume and speaker count keep working.
+# Install separately:  pip install faster-whisper
+# faster-whisper>=1.0.0
+
+# Optional: laptop-mic test client (tools/mic_client.py)
+# pip install sounddevice

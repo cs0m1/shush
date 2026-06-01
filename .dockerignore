@@ -1,0 +1,12 @@
+.venv/
+android/
+assets/
+recordings/
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+.shush_token
+.shush_paired
+.hf_token
+.github/

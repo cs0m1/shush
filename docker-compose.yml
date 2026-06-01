@@ -1,0 +1,53 @@
+# Shush — full stack with GPU passthrough.
+#
+# Requires the NVIDIA Container Toolkit on the host:
+#   https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+#
+# Run:   docker compose up --build
+# The server prints its TOKEN in the logs — enter it in the phone app.
+#
+# Both services use host networking so (a) the phone can reach the server and
+# mDNS auto-discovery works, and (b) the server reaches Ollama at localhost.
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    network_mode: host
+    volumes:
+      - ollama-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  shush:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    network_mode: host
+    depends_on:
+      - ollama
+    environment:
+      - SHUSH_OLLAMA_URL=http://localhost:11434
+      - SHUSH_OLLAMA_MODEL=llama3.2:3b
+      # set a fixed token here, or leave unset to auto-generate (see logs)
+      - SHUSH_TOKEN=${SHUSH_TOKEN:-}
+    volumes:
+      - ./recordings:/app/recordings   # stored conversations (host-visible)
+      - model-cache:/cache             # whisper + HF model cache (persists)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  ollama-models:
+  model-cache:

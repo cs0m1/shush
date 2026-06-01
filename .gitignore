@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# secrets
+.hf_token
+.shush_token
+.shush_paired
+recordings/

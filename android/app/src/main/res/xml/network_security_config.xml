@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Allow cleartext ws:// to private LAN ranges so the phone can reach your
+     laptop without TLS. This is a personal LAN tool, not a public app. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.0.0</domain>
+        <domain includeSubdomains="true">192.168.0.0</domain>
+        <domain includeSubdomains="true">172.16.0.0</domain>
+        <!-- broad fallback for any private IP you type in the app -->
+    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
