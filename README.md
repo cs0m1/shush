@@ -3,11 +3,11 @@
 # Shush 🤫
 
 A minimalist "conversation mood ring." Your phone is a dumb mic + a breathing
-circle; your laptop does all the thinking. In a heated conversation the circle
+circle; your own self-hosted server does all the thinking. In a heated conversation the circle
 goes **calm → tense → stop (red)** so you can catch yourself before saying
 something you'll regret.
 
-Everything runs **locally**. Audio goes phone → your laptop over your WiFi; the
+Everything runs **locally**. Audio goes phone → your server over your WiFi; the
 transcript is judged by a local LLM via Ollama. Nothing leaves your machine.
 
 ## Quick start
@@ -15,7 +15,7 @@ transcript is judged by a local LLM via Ollama. Nothing leaves your machine.
 ### Server — Docker (easiest, with GPU)
 Needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for GPU passthrough.
 ```bash
-git clone <this-repo> && cd shush
+git clone https://github.com/cs0m1/shush && cd shush
 docker compose up --build      # starts Shush + Ollama, both on the GPU
 docker compose exec ollama ollama pull llama3.2:3b   # one-time: the judge model
 ```
@@ -33,7 +33,7 @@ ollama serve & ollama pull llama3.2:3b
   (built on every push — no toolchain needed) and install it.
 - **Or:** `cd android && ./gradlew assembleDebug`, or use `./install_app.sh` (adb).
 
-Open the app on the **same WiFi**: it **finds your laptop automatically** (mDNS)
+Open the app on the **same WiFi**: it **finds your server automatically** (mDNS)
 **and auto-pairs** — the first device to connect grabs the security token by
 itself, then pairing locks. No IP, no typing. Pick your language on first run;
 tap the **gear** for settings (language, sensitivity, recording, token).
@@ -50,7 +50,7 @@ on your own network at setup. To pair a second device, re-open pairing with
 Languages: **English, Hungarian, Estonian**.
 
 ```
-PHONE (Kotlin/Compose)            LAPTOP (Python)
+PHONE (Kotlin/Compose)            SELF-HOSTED SERVER (Python)
 ┌────────────────┐  PCM audio    ┌─────────────────────────────────┐
 │ mic + circle   │ ──WebSocket──►│ volume/VAD  ──► circle level     │
 │   (live)       │   :8765       │ pitch count ──► speaker dots     │
@@ -88,31 +88,23 @@ that's the window to tone it down.
 
 ---
 
-## 1. Laptop server
+## Server details (bare metal)
+
+`./setup_server.sh` handles all of this, but for reference:
 
 ```bash
-cd shush
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r server/requirements.txt        # core: websockets, numpy, requests
-./run_server.sh                                # starts ws://0.0.0.0:8765 (GPU-ready)
-```
-
-It runs immediately with **volume + speaker count** working. Transcription and
-the smart judge turn on once you add the two optional pieces below.
-
-### Add speech-to-text (Whisper) — GPU
-```bash
-pip install faster-whisper
-# CUDA-12 runtime libs so ctranslate2 can use the GPU (driver supporting CUDA
-# 12 or newer is enough — CUDA is backward compatible):
+pip install -r server/requirements.txt   # core: websockets, numpy, requests, zeroconf, crypto
+pip install faster-whisper               # speech-to-text
+pip install torch torchaudio speechbrain # speaker embeddings (CPU is fine)
+# on an NVIDIA box, for GPU transcription:
 pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
+./run_server.sh                          # launch (sets up CUDA libs, warms the GPU)
 ```
-Then **always launch with `./run_server.sh`** instead of calling python directly
-— it puts the venv's CUDA libs on `LD_LIBRARY_PATH` and warms up the GPU so the
-first transcription is fast (~30 ms/window warm, vs a one-time ~6 s JIT).
-> Without the cu12 libs the model loads on GPU but inference throws
-> `libcublas.so.12 not found`. Set `SHUSH_WHISPER_DEVICE=cpu` to force CPU.
-> On Python 3.14 the wheels do exist (ctranslate2 ≥4.7).
+Always launch via **`./run_server.sh`** — it puts the venv's CUDA libs on
+`LD_LIBRARY_PATH` and warms the model so the first transcription is fast
+(~30 ms/window warm vs a one-time ~6 s JIT). `SHUSH_WHISPER_DEVICE=auto` falls
+back to CPU automatically when there's no GPU.
 
 ### Latency (measured on an RTX 5060)
 - Circle / volume / speaker dots: **~100 ms** (fast layer, real-time).
@@ -128,29 +120,23 @@ ollama pull llama3.2:3b # small + fast; good first choice
 The server auto-detects Ollama at `http://localhost:11434`. Until then it falls
 back to a loudness heuristic for the verdict.
 
-### Test the whole brain from the laptop (no phone needed)
+### Test the whole brain from the server (no phone needed)
 ```bash
 pip install sounddevice
-python tools/mic_client.py        # streams your laptop mic, prints verdicts
+python tools/mic_client.py        # streams your server mic, prints verdicts
 ```
 
 ---
 
-## 2. Android app
+## Android app
 
-You don't have the Android SDK yet — install **Android Studio** (it bundles the
-SDK), then:
+Three ways to get the APK (see **Quick start → App** above): the CI artifact,
+`./gradlew assembleDebug`, or `./install_app.sh` (builds + adb-installs).
 
-1. Open `shush/android/` in Android Studio. It will generate the Gradle wrapper
-   and sync (downloads Gradle 8.9 + dependencies on first run).
-   - CLI alternative if you have `gradle` installed: `cd android && gradle wrapper`
-     then `./gradlew installDebug`.
-2. Plug in your phone (USB debugging on) and hit **Run**.
-3. In the app, set the address to **`ws://10.1.1.233:8765`** (your laptop's LAN
-   IP — re-check with `hostname -I` if it changes) and tap **listen**.
-
-Phone and laptop must be on the **same WiFi**. Cleartext `ws://` to private IPs
-is already allowed via the network-security config.
+On first launch you pick a language and grant the mic. Then, on the **same
+WiFi**, the app auto-discovers the server and auto-pairs (grabs the token) — no
+address typing. Tap the **gear** anytime to change language, sensitivity,
+recording, or the server address/token manually.
 
 ---
 
@@ -159,7 +145,7 @@ All tunables live in `server/config.py` (or env vars): ports, Whisper model,
 `SHUSH_OLLAMA_MODEL`, VAD threshold, the dBFS→circle mapping, judge interval.
 
 ## History / playback
-Every live session is recorded on the laptop to `recordings/<timestamp>/`
+Every live session is recorded on the server to `recordings/<timestamp>/`
 (`audio.wav` + `transcript.jsonl` + `meta.json`). Tap **history** (top-right on
 the live screen) to browse past sessions, read the transcript, and play the
 stored audio back — tapping a transcript line seeks the audio to that moment.

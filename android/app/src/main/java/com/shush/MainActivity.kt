@@ -251,7 +251,7 @@ private fun Onboarding(selected: String, onPick: (String) -> Unit, onFinish: () 
                 Text("Allow microphone & continue", color = Cream, fontSize = 16.sp)
             }
             Spacer(Modifier.size(10.dp))
-            Text("Audio is processed on your own laptop — nothing leaves your network.",
+            Text("Audio is processed on your own self-hosted server — nothing leaves your network.",
                  color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
     }
@@ -381,7 +381,7 @@ private fun SettingsPanel(
     ) {
         OutlinedTextField(
             value = url, onValueChange = onUrlChange,
-            label = { Text("laptop address", color = Muted) },
+            label = { Text("server address", color = Muted) },
             singleLine = true, shape = RoundedCornerShape(12.dp),
             colors = TextFieldDefaults.colors(
                 focusedTextColor = Ink, unfocusedTextColor = Ink,
@@ -391,7 +391,7 @@ private fun SettingsPanel(
         )
         OutlinedTextField(
             value = token, onValueChange = onTokenChange,
-            label = { Text("server token (shown on the laptop)", color = Muted) },
+            label = { Text("server token (shown by the server)", color = Muted) },
             singleLine = true, shape = RoundedCornerShape(12.dp),
             colors = TextFieldDefaults.colors(
                 focusedTextColor = Ink, unfocusedTextColor = Ink,
