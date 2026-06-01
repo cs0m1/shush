@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# allow the build job to publish a Release (attach the APK)
+permissions:
+  contents: write
+
 jobs:
   android:
     name: Build Android APK
@@ -18,11 +22,25 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
-      - name: Upload APK
+      # always: keep an artifact (handy for PRs / specific runs)
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: shush-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      # on pushes to master: publish to a permanent "latest" release
+      - name: Publish to "latest" release
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          prerelease: true
+          body: >-
+            Auto-built debug APK from the latest commit
+            (${{ github.sha }}). Sideload it; the app auto-discovers and
+            auto-pairs with your server on the same Wi-Fi.
+          files: android/app/build/outputs/apk/debug/app-debug.apk
 
   server:
     name: Check Python server
